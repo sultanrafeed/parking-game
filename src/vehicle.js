@@ -13,7 +13,7 @@ export class Vehicle {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = true; this.gear = 'P';
     this.pitch = this.roll = this.pv = this.rv = 0; this.y = 0; this.gradP = this.gradR = 0;
     this.ax = 0; this.ay = 0; this.rpm = 800; this.ratio = 1; this.mu = 0.95; this.odo = 0;
-    this.ind = null; this.wheelRot = 0; this.wheelKerb = [0, 0, 0, 0]; this.events = [];
+    this.ind = null; this.wheelRot = 0; this.wheelKerb = [0, 0, 0, 0]; this.brush = [0, 0, 0, 0]; this.events = [];
   }
   get v() { return this.vx; }
   get kmh() { return Math.abs(this.vx) * 3.6; }
@@ -25,6 +25,8 @@ export class Vehicle {
       const wx = this.x - sn * f - cs * l, wz = this.z - cs * f + sn * l;
       const up = net.locate(wx, wz) ? 0 : 1;
       if (up !== this.wheelKerb[i]) { this.wheelKerb[i] = up; if (k !== 1) { this.events.push({ t: 'kerb', up, v: Math.hypot(this.vx, this.vy) }); this.pv += (i < 2 ? 1 : -1) * 0.25 * Math.min(1, Math.abs(this.vx) / 4 + 0.2); } }
+      const l2 = Math.sign(l) * 0.88, touch = !up && !net.locate(this.x - sn * f - cs * l2, this.z - cs * f + sn * l2);
+      if (touch && !this.brush[i] && k !== 1) this.events.push({ t: 'brush', v: Math.hypot(this.vx, this.vy) }); this.brush[i] = touch;
       h.push(net.H(wx, wz) + up * KERB_H);
     });
     const p = Math.atan2((h[0] + h[1] - h[2] - h[3]) / 2, 2.6), r = Math.atan2((h[1] + h[3] - h[0] - h[2]) / 2, 1.52), y = (h[0] + h[1] + h[2] + h[3]) / 4;

@@ -21,7 +21,10 @@ Then open http://localhost:8080. There is no build step and nothing to install. 
 ## Limits
 
 - Street layouts and names are invented. They are not surveyed streets or official test routes.
-- The five performance areas, the 90% pass mark and the idea of fail items follow the published test. Which events count, their thresholds and their weighting are this project's own.
+- Assessment follows the NSW [Testing Officer's Manual](https://www.nsw.gov.au/sites/default/files/2021-09/testing-officers-manual.pdf) (version 3) and the [Guide to the Driving Test](https://www.nsw.gov.au/sites/default/files/2021-08/guide-to-driving-test.pdf), including the fail item numbers. The manual may have been updated since. How moments are counted into a percentage is this project's own.
+- Fail items simulated: 1 to 6, 8, 12, 14, 17, 18 and 19. Not simulated: 7, 9, 10, 11, 13, 15 and 16 (for example emergency vehicles and people directing traffic).
+- Regular mirror checks and looking both ways at intersections are scored as good practice here, but they do not count toward fail item 19.
+- A stop more than 1.5 m short of a stop line is an error here (the manual says 1 m), because distance is harder to judge on a screen.
 - The instructor uses the device's text-to-speech voices, so the accent depends on the device.
 
 ## Code map

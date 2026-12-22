@@ -21,8 +21,8 @@ export class Instructor {
     if (was && planned && D.id !== planned && !(this.task && this.task.type === 'three')) {
       const u = D.id === `${was.to}>${was.from}`;
       this.wrong++; this.say(this.wrong > 1 ? 'Okay, we went a different way again. I\'ll adjust the route.' : 'That\'s alright, we\'ll go another way.');
-      if (!u) this.ses.assess.mark('Decision making', 'direction', false, 'Did not follow the instructor\'s direction');
-      if (this.wrong === 3) this.ses.assess.failItem('Decision making', 'directions', 'Repeatedly did not follow directions');
+      if (!u) this.ses.assess.note('direction', 'Went a different way from the instruction. An occasional misunderstanding is not scored, but repeated ones are a fail item.');
+      if (this.wrong === 3) this.ses.assess.failItem(14, 'Decision making', 'directions', 'Repeatedly did not follow directions');
     }
     this.announced = null; this.straightSaid = false; this.nextTurn = null;
     // Reaching any later step counts; skipped exercises are simply not assessed.

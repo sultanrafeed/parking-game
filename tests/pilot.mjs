@@ -25,7 +25,7 @@ export class Pilot {
         if (!this.rolling) { const busy = s.traffic.cars.some(o => { const p = L.nearest(o.x, o.z); return p.dist < 2.2 && p.s < q.s + 8 && p.s > q.s - 14 - o.v * 4.5; }); if (busy) { ctl.brake = 1; return ctl; } this.look('SR'); this.rolling = true; }
         const G = s.layout.gap, sD = tr.s;
         if (D === G.D && sD > G.s0 && sD < G.s1 && tr.side === 'parking') {
-          if (!this.backed) { c.gear = 'R'; this.steer = 0; this.look('B'); this.speed(ctl, 0.8); if (sD < G.s0 + 2.8) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) { this.backed = true; c.gear = 'D'; this.look('R', 'SR'); } } return ctl; }
+          if (!this.backed) { c.gear = 'R'; this.steer = 0; if (!this.q.length) this.look('B'); this.speed(ctl, 0.8); if (sD < G.s0 + 2.8) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) { this.backed = true; c.gear = 'D'; this.look('R', 'SR'); } } return ctl; }
           const rel = wrap(c.yaw - tr.heading), w = clamp(-0.62, -0.62, 0.62); this.steer = ctl.steer = rel < -0.75 ? 0 : w; this.speed(ctl, 1.3); return ctl;
         }
         this.backed = false;
@@ -63,6 +63,8 @@ export class Pilot {
     if (tr && k) {
       const d = tr.toStop - c.hl; want = Math.min(want, Math.sqrt((k.vmax * 0.95) ** 2 + 2 * 1.4 * Math.max(0, d)));
       if (tr.D.leg.sign && d < 22 && !this.scanned) { this.scanned = true; this.look('L', 'R'); } if (d > 30) this.scanned = false;
+      if (tr.D.leg.group !== undefined && k.node.ctl === 'lights' && c.v < 0.1 && d < 8 && this.t - (this.rescan || 0) > 2.5) { this.rescan = this.t; this.look('R', 'L'); }
+      if (k.node.ctl === 'merge' && d < 30 && !this.mg) { this.mg = true; this.look('C', 'SL', 'SR'); } else if (d > 40) this.mg = false;
       if (tr.D.leg.sign && c.v < 1.5 && d < 6 && this.t - (this.rescan || 0) > 4) { this.rescan = this.t; this.look('R', 'L'); }
       if (d > -0.4 && d < c.v * c.v / 4 + 12) {
         if (d < 3 && c.v < 0.1) this.stopped += dt;
@@ -70,7 +72,7 @@ export class Pilot {
         const ok = this.careless ? true : s.traffic.canEnter(me, k, Math.max(d, 0), null);
         if (!ok && !(d < c.v * c.v / 11)) ob(d + 0.6);
       }
-      for (const z of tr.D.lanes[0].zebras) { const cr = s.traffic.crossById[z.id], dz = z.s + tr.D.start - tr.s - c.hl - 3; if (dz > -1 && dz < c.v * c.v / 4 + 12 && s.traffic.crossBlocked(cr, tr.D.fwd ? tr.lat : -tr.lat) && !this.careless) ob(dz); }
+      for (const z of tr.D.lanes[0].zebras) { const cr = s.traffic.crossById[z.id], dz = z.s + tr.D.start - tr.s - c.hl - 3; if (dz > -2.9 && dz < c.v * c.v / 4 + 12 && s.traffic.crossBlocked(cr, tr.D.fwd ? tr.lat : -tr.lat) && !this.careless) ob(dz); }
     }
     // Obstacles along the intended path.
     let pp = cur, ss = q.s + c.hl;
@@ -85,7 +87,7 @@ export class Pilot {
   }
   speed(ctl, want, gap = 1e9, vl = 0) {
     const c = this.s.car, v = Math.abs(c.v); let a = clamp((want - v) * 0.9, -2.6, 1.6);
-    if (gap < 1e8) { const sg = 1.4 + Math.max(0, v * 1.9 + v * (v - vl) / (2 * 1.9)); a = Math.min(a, 1.7 * (1 - (sg / Math.max(gap, 0.3)) ** 2)); if (gap < 0.8) a = -4; }
+    if (gap < 1e8) { const sg = 1.4 + Math.max(0, v * 3.1 + v * (v - vl) / (2 * 1.9)); a = Math.min(a, 1.7 * (1 - (sg / Math.max(gap, 0.3)) ** 2)); if (gap < 0.8) a = -4; }
     a = clamp(a, -7, 1.7);
     const slope = 9.81 * Math.sin(c.slope || 0) * (c.gear === 'R' ? -1 : 1), hold = a + slope + 0.15;
     if (hold > 0.1 && want > 0) ctl.throttle = clamp(hold * 1380 / Math.min(5400, 92000 / Math.max(v, 3)), 0, 1); else ctl.brake = clamp(-hold / 9.8, 0, 1);
@@ -95,7 +97,7 @@ export class Pilot {
     const c = this.s.car, k = this.pk, s = this.s; ctl.steer = this.steer || 0;
     const steerTo = a => { this.steer = ctl.steer = clamp(a, this.steer - 1.4 * dt, this.steer + 1.4 * dt); };
     const follow = off => { const D = k.D || (k.D = tr.D), q = D.line.nearest(c.x, c.z), p = D.line.at(q.s + 5 + c.v * 0.4); steerTo(this.aim(p.x + p.dz * off, p.z - p.dx * off)); return q; };
-    const finish = () => { c.gear = 'P'; c.handbrake = true; c.ind = null; ctl.brake = 1; ctl.throttle = 0; if (!T) { this.state = 'off'; this.go = null; this.t = 0; this.scan = 0; this.steer = 0; } };
+    const finish = () => { c.gear = 'P'; c.handbrake = true; c.ind = null; ctl.brake = 1; ctl.throttle = 0; if (!T) { this.state = 'off'; this.go = null; this.t = 0; this.scan = this.rescan = this.stopped = 0; this.scanned = this.appr = false; this.q = []; this.steer = 0; } };
     if (!T) { if (k.type === 'three') { this.state = 'drive'; this.path = null; c.ind = null; return ctl; } finish(); return ctl; }
     if (this.t - k.t > 1 && !k.looked) { k.looked = true; }
     if (k.type === 'kerb' || k.type === 'finish') {
@@ -108,21 +110,21 @@ export class Pilot {
       const G = s.layout.gap, D = G.D, off = D.edge.hw - 0.3 - c.hw, mid = (G.s0 + G.s1) / 2, q = D.line.nearest(c.x, c.z), hdg = headingOf(D.line.at(q.s).dx, D.line.at(q.s).dz), rel = wrap(c.yaw - hdg);
       if (k.phase === 0) { const goal = G.s1 + 2.4; follow(D.lanes[0].off - 0.15); if (goal - q.s < 0.5 || k.st) { k.st = true; ctl.brake = 0.5; if (Math.abs(c.v) < 0.04) { k.phase = 1; c.gear = 'R'; this.look('B', 'L', 'SL', 'B', 'L', 'B', 'SL', 'B', 'L', 'B', 'L', 'B'); } } else this.speed(ctl, Math.min(7, Math.sqrt(2 * 1.2 * (goal - q.s))), this.lead(D)); return ctl; }
       if (k.phase === 1) { // reverse S-path into the bay
-        const lat = q.lat, need = off - lat, sB = q.s - 0, goal = mid + 0.1;
+        const lat = q.lat, need = off - lat, sB = q.s - 0, goal = mid + 0.55;
         const wantRel = clamp(-(need - 0.12) * 0.42, -0.7, 0.1); // nose out to the right while tail goes left
         steerTo(clamp((rel - wantRel) * 4, -0.62, 0.62)); this.speed(ctl, 0.8); ctl.throttle = Math.min(ctl.throttle, 0.25);
-        if (sB < G.s0 + 2.75) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) { k.phase = 2; c.gear = 'D'; } }
-        else if (Math.abs(need) < 0.12 && Math.abs(rel) < 0.04 && sB < goal + 1.4) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) k.phase = 3; }
+        if (sB < G.s0 + 3.75) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) { k.phase = 2; c.gear = 'D'; } }
+        else if (Math.abs(need) < 0.12 && Math.abs(rel) < 0.025 && sB < goal + 0.4) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) k.phase = 3; }
         return ctl;
       }
-      if (k.phase === 2) { const need = off - q.lat; steerTo(clamp((clamp(need * 0.5, -0.2, 0.2) - rel) * 2.5, -0.62, 0.62)); this.speed(ctl, 0.8); if (q.s > mid + 0.3) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) k.phase = 3; } return ctl; }
+      if (k.phase === 2) { const need = off - q.lat; steerTo(clamp(((q.s < mid ? clamp(need * 0.5, -0.1, 0.1) : 0) - rel) * 8, -0.62, 0.62)); this.speed(ctl, 0.8); if (q.s > mid + 0.7 || q.s > mid + 0.2 && Math.abs(rel) < 0.02) { ctl.brake = 0.6; ctl.throttle = 0; if (Math.abs(c.v) < 0.04) k.phase = 3; } return ctl; }
       finish(); return ctl;
     }
     // three-point turn
     const D = k.D, q = D.line.nearest(c.x, c.z), hdg = headingOf(D.line.at(q.s).dx, D.line.at(q.s).dz), rel = wrap(c.yaw - hdg), e = D.edge, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     const cornerRoom = dir => { let m = 9; for (const l of [-0.89, 0.89]) for (const f of [dir * 2.15]) { const p = c.local(f, l), w = D.line.nearest(p.x, p.z); m = Math.min(m, e.hw - Math.abs(w.lat)); } return m; };
     c.ind = 'right';
-    if (k.phase === 0) { this.speed(ctl, 0); if (Math.abs(c.v) < 0.05 && this.t - k.t > 3) { k.phase = 1; k.n = 0; this.look('R', 'SR'); } return ctl; }
+    if (k.phase === 0) { this.speed(ctl, 0); if (Math.abs(c.v) < 0.05 && this.t - k.t > 3) { k.phase = 1; k.n = 0; this.look('R', 'SR', 'L'); } return ctl; }
     if (k.phase === 1) { const done = Math.abs(rel) > 2.6; steerTo(done ? 0 : -0.62); if (Math.abs(this.steer + 0.62) > 0.3 && k.n === 0 && c.v < 0.1) { ctl.brake = 1; return ctl; } this.speed(ctl, 1.6); if (Math.abs(rel) > 2.3 && q.lat < 0) { k.phase = 3; return ctl; } if (cornerRoom(1) < 0.75) { ctl.brake = 0.8; ctl.throttle = 0; if (Math.abs(c.v) < 0.05) { c.gear = 'R'; k.phase = 2; this.look('B', 'SL', 'B', 'SR', 'B'); } } return ctl; }
     if (k.phase === 2) { steerTo(0.62); if (this.steer < 0.3) { ctl.brake = 1; return ctl; } this.speed(ctl, 1.4); if (cornerRoom(-1) < 0.75) { ctl.brake = 0.8; ctl.throttle = 0; if (Math.abs(c.v) < 0.05) { c.gear = 'D'; k.phase = 1; k.n++; } } return ctl; }
     const O = s.net.dirs[`${D.to}>${D.from}`], L = O.lanes[0], w = L.nearest(c.x, c.z), p = L.at(w.s + 6); steerTo(this.aim(p.x, p.z)); this.speed(ctl, 3); c.ind = null; return ctl;
