@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>NSW driving test simulator</title>
+<meta name="claude:search" content="A 3D driving simulator game for practising the NSW Class C driving test on a phone or computer. The player drives a right-hand-drive car with a thumb steering wheel and pedals through Bankstown-style and Seven Hills-style streets with traffic, lights, roundabouts, parking and pedestrians. A spoken instructor gives directions and a report marks the drive at the end. Yellow L-plate styling.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#ffd21f">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D driving view"></canvas>
+
+<section id="menu" class="screen">
+  <div class="plate">
+    <header><span class="L" aria-hidden="true">L</span><div><h1>NSW driving test simulator</h1><p>Class C practice drives with an instructor beside you</p></div></header>
+    <form id="opts">
+      <fieldset class="areas"><legend>Where</legend>
+        <label><input type="radio" name="map" id="map-b" value="bankstown" checked><span><b>Bankstown style</b><small>Flat and busy: multi-lane roads, lights, shops</small></span></label>
+        <label><input type="radio" name="map" id="map-s" value="sevenhills"><span><b>Seven Hills style</b><small>Hilly streets, roundabouts, brick homes</small></span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Drive</legend>
+        <label><input type="radio" name="route" id="r-full" value="full" checked><span>Test drive</span></label><label><input type="radio" name="route" id="r-park" value="parking"><span>Parking</span></label><label><input type="radio" name="route" id="r-lane" value="lanes"><span>Lanes and merging</span></label><label><input type="radio" name="route" id="r-free" value="free"><span>Free drive</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Traffic</legend>
+        <label><input type="radio" name="density" id="d-l" value="0.6"><span>Light</span></label><label><input type="radio" name="density" id="d-n" value="1" checked><span>Normal</span></label><label><input type="radio" name="density" id="d-h" value="1.5"><span>Heavy</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Conditions</legend>
+        <label><input type="checkbox" name="rain" id="c-rain"><span>Rain</span></label><label><input type="checkbox" name="school" id="c-school" checked><span>School zone hours</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Feedback</legend>
+        <label><input type="radio" name="mode" id="m-l" value="lesson" checked><span>As you drive</span></label><label><input type="radio" name="mode" id="m-t" value="test"><span>Only at the end</span></label>
+      </fieldset>
+      <button type="submit" id="go">Start the car</button>
+    </form>
+    <p id="last" hidden></p>
+    <details><summary>Controls</summary><div class="keys">
+      <p><b>Touch.</b> Turn the wheel with your left thumb. Hold the pedals on the right: press higher on a pedal for more. Hold a mirror or shoulder button to look there, or drag the view to look around. Checks only count if you actually look.</p>
+      <p><b>Keyboard.</b> A D or arrows steer, W go, S brake, comma and full stop indicate, 1 2 3 4 for P R N D, Space handbrake, Q left mirror, E right mirror, F centre mirror, Z C shoulders, B behind, H horn, V outside view, Esc pause.</p>
+      <p><b>Gamepad or wheel.</b> Left stick or wheel axis steers, triggers are pedals, bumpers indicate, A and B pick D and R.</p></div></details>
+    <p class="fine">Practice only. Streets are invented to match the feel of each suburb and are not official test routes. The result is this simulator's own estimate, not a Transport for NSW assessment.</p>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="caption" role="status" aria-live="polite"></div>
+  <div id="toast" role="status"></div>
+  <button id="pause" class="btn" aria-label="Pause">II</button>
+  <button id="cam" class="btn" aria-label="Change view">View</button>
+  <div class="look left"><button class="btn" data-look="C">Centre<br>mirror</button><button class="btn" data-look="SL">Left<br>shoulder</button><button class="btn" data-look="L">Left<br>mirror</button></div>
+  <div class="look right"><button class="btn" data-look="SR">Right<br>shoulder</button><button class="btn" data-look="R">Right<br>mirror</button></div>
+  <div id="steer">
+    <button class="btn ind" id="indL" aria-label="Left indicator"><svg viewBox="0 0 24 24"><path d="M10 4v5h11v6H10v5L2 12z"/></svg></button><button class="btn ind" id="indR" aria-label="Right indicator"><svg viewBox="0 0 24 24"><path d="M14 4v5H3v6h11v5l8-8z"/></svg></button>
+    <div id="wheel" role="slider" aria-label="Steering wheel" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="86" fill="none" stroke="#15171a" stroke-width="22"/><circle cx="100" cy="100" r="86" fill="none" stroke="#5a6068" stroke-width="2"/><path d="M22 96h50a30 30 0 0 1 56 0h50v18h-48a32 32 0 0 1-20 18v46h-20v-46a32 32 0 0 1-20-18H22z" fill="#22262b"/><rect x="95" y="4" width="10" height="20" fill="#ffd21f"/></svg></div>
+  </div>
+  <div id="mid"><output id="speed">0</output><span id="kmh">km/h</span><div id="gears" role="group" aria-label="Gear"><button class="btn" data-g="P">P</button><button class="btn" data-g="R">R</button><button class="btn" data-g="N">N</button><button class="btn" data-g="D">D</button></div><button class="btn" id="hb" aria-pressed="true">Handbrake</button><button class="btn" data-look="B" id="behind">Behind</button><button class="btn" id="horn">Horn</button></div>
+  <div id="pedals"><div id="brake" class="pedal" role="button" aria-label="Brake"><i></i><span>Brake</span></div><div id="gas" class="pedal" role="button" aria-label="Accelerator"><i></i><span>Go</span></div></div>
+</div>
+
+<section id="paused" class="screen" hidden><div class="card"><h2>Paused</h2><button id="resume">Keep driving</button><button id="end" class="alt">End drive and see report</button><button id="quit" class="alt">Back to menu</button><label class="tog"><input type="checkbox" id="snd" checked> Car sounds</label><label class="tog"><input type="checkbox" id="vox" checked> Instructor voice</label><label class="tog">Graphics <select id="gfx"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></section>
+<section id="report" class="screen" hidden></section>
+<div id="load"><b>Building the streets</b><span></span></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{ "name": "NSW driving test simulator", "short_name": "Drive NSW", "display": "fullscreen", "orientation": "landscape", "start_url": "./index.html", "background_color": "#ffd21f", "theme_color": "#ffd21f", "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }
